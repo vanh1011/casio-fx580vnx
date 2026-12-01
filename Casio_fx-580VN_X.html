@@ -8953,6 +8953,12 @@ class CasioApp {
       return;
     }
 
+    // Inside any template (fraction, root, power...) UP/DOWN must stay put at a
+    // boundary instead of replaying the previous calculation.
+    const inside = this.parseTemplates(this.expression)
+      .some(t => this.cursorPos > t.fullStart && this.cursorPos < t.fullEnd);
+    if (inside) return;
+
     this.navigateHistory(dir);
   }
 
@@ -9395,12 +9401,24 @@ class CasioApp {
       else this.renderCurrentView();
       return;
     }
-    if (key === 'DEL') this.calcState.buffer = this.calcState.buffer.slice(0, -1);
+    // The value may be a full expression, e.g. 3+0.000001 (limits, derivatives...).
+    const insertMap = {
+      add: '+', sub: '−', mul: '×', div: '÷', neg: '(-)',
+      open_paren: '(', close_paren: ')', sqr: '^2'
+    };
+    if (key === 'DEL') this.calcState.buffer = this.calcState.buffer.slice(0, this.calcState.buffer.endsWith('(-)') ? -3 : -1);
     else if (/^[0-9.]$/.test(key)) this.calcState.buffer += key;
-    else if (key === 'neg' || key === 'sub') this.calcState.buffer = this.calcState.buffer.startsWith('-') ? this.calcState.buffer.slice(1) : '-' + this.calcState.buffer;
+    else if (insertMap[key] !== undefined) this.calcState.buffer += insertMap[key];
     else if (key === 'EQUALS' || key === 'CALC') {
       const name = this.calcState.names[this.calcState.index];
-      const value = Number(this.calcState.buffer || this.engine.variables[name] || 0);
+      let value;
+      if (this.calcState.buffer === '') value = Number(this.engine.variables[name] || 0);
+      else {
+        const savedAns = this.engine.variables.Ans;
+        const evaluated = this.engine.evaluate(this.calcState.buffer);
+        this.engine.variables.Ans = savedAns;
+        value = typeof evaluated === 'number' ? evaluated : NaN;
+      }
       if (!Number.isFinite(value)) { this.renderCalcPrompt(); return; }
       this.engine.variables[name] = value;
       this.calcState.buffer = '';

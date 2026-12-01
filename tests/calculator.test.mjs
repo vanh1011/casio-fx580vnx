@@ -452,3 +452,22 @@ test('OPTN thông thường có mục Hyperbolic, đơn vị góc, ký hiệu k�
   assert.match(app.display.items.join(' '), /Đơn vị góc/i);
   assert.match(app.display.items.join(' '), /Ký hiệu kỹ thuật/i);
 });
+
+test('CALC cho nhập biểu thức như 3+0.000001 cho biến x', () => {
+  const app = calculator();
+  app.expression = 'x^2';
+  app.cursorPos = app.expression.length;
+  press(app, 'CALC', '3', 'add', '0', '.', '0', '0', '0', '0', '0', '1', 'EQUALS');
+  approx(app.engine.variables.x, 3.000001, 1e-12);
+  assert.equal(app.osState, 'NORMAL');
+});
+
+test('mũi tên lên/xuống trong phân thức không quay lại phép tính trước', () => {
+  const app = calculator();
+  app.history = [{ expr: '1+1', res: '2' }];
+  app.historyIndex = 1;
+  press(app, 'frac', '1', 'DOWN', '2', 'UP', 'UP');
+  assert.equal(app.expression, '\\frac{1}{2}');
+  press(app, 'DOWN', 'DOWN');
+  assert.equal(app.expression, '\\frac{1}{2}');
+});
